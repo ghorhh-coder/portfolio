@@ -15,6 +15,9 @@ export default function Home() {
   const heroRateRef = useRef(0);
   const heroRateTargetRef = useRef(0);
   const heroLastWheelRef = useRef(0);
+  const heroNegRateOkRef = useRef<boolean | null>(null);
+  const heroReverseAccumRef = useRef(0);
+  const heroLastReverseApplyRef = useRef(0);
   const heroLastFrameRef = useRef(0);
   const heroRafRef = useRef<number | null>(null);
 
@@ -80,18 +83,65 @@ export default function Home() {
         if (Math.abs(heroRateRef.current) < 0.005) heroRateRef.current = 0;
 
         const rate = Math.max(-MAX_RATE, Math.min(MAX_RATE, heroRateRef.current));
-        try {
-          video.playbackRate = rate;
-        } catch {
-          // ignore playbackRate assignment issues
-        }
 
-        if (Math.abs(rate) > 0.03) {
-          if (video.paused) {
-            video.play().catch(() => {});
+        if (rate < 0) {
+          if (heroNegRateOkRef.current === null) {
+            try {
+              video.playbackRate = -0.5;
+              heroNegRateOkRef.current = video.playbackRate < 0;
+              video.playbackRate = 0;
+            } catch {
+              heroNegRateOkRef.current = false;
+            }
           }
-        } else if (idle && !video.paused) {
-          video.pause();
+
+          if (heroNegRateOkRef.current) {
+            try {
+              video.playbackRate = rate;
+            } catch {
+              // ignore playbackRate assignment issues
+            }
+            if (video.paused) {
+              video.play().catch(() => {});
+            }
+          } else {
+            // Fallback for browsers without negative playbackRate: reverse via throttled currentTime scrub.
+            try {
+              video.playbackRate = 0;
+            } catch {
+              // ignore playbackRate assignment issues
+            }
+            heroReverseAccumRef.current += rate * dt;
+            if (now - heroLastReverseApplyRef.current > 40 || Math.abs(heroReverseAccumRef.current) > 0.06) {
+              const duration = video.duration;
+              if (isFinite(duration) && duration > 0) {
+                let t = video.currentTime + heroReverseAccumRef.current;
+                if (t < 0) t += duration;
+                if (t >= duration) t -= duration;
+                video.currentTime = t;
+              }
+              heroReverseAccumRef.current = 0;
+              heroLastReverseApplyRef.current = now;
+            }
+            if (!video.paused) {
+              video.pause();
+            }
+          }
+        } else {
+          heroReverseAccumRef.current = 0;
+          try {
+            video.playbackRate = rate;
+          } catch {
+            // ignore playbackRate assignment issues
+          }
+
+          if (Math.abs(rate) > 0.03) {
+            if (video.paused) {
+              video.play().catch(() => {});
+            }
+          } else if (idle && !video.paused) {
+            video.pause();
+          }
         }
       } else {
         heroLastFrameRef.current = now;
