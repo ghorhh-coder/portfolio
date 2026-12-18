@@ -11,6 +11,11 @@ export default function Home() {
 
   // ── Hero Video State ──
   const [heroVideoReady, setHeroVideoReady] = useState(false);
+  const heroVideoRef = useRef<HTMLVideoElement | null>(null);
+  const heroWheelVelocityRef = useRef(0);
+  const heroLastWheelRef = useRef(0);
+  const heroLastFrameRef = useRef(0);
+  const heroRafRef = useRef<number | null>(null);
 
   // Gating system states
   const [gateUnlocked, setGateUnlocked] = useState(true); // default to true to prevent server hydration mismatches
@@ -39,6 +44,57 @@ export default function Home() {
       setSupportButtonPhase(prev => prev === 'initial' ? 'transition' : 'initial');
     }, 2500);
     return () => clearInterval(interval);
+  }, []);
+
+  // Wheel-driven hero video scrub: wheel delta scrubs background.mp4 so the red cube rotates,
+  // page scroll stays normal, and motion damps to a stop ~200ms after input ends.
+  useEffect(() => {
+    const WHEEL_SENSITIVITY = 0.0035;
+    const MAX_VELOCITY = 3;
+    const IDLE_MS = 200;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (document.body.style.overflow === 'hidden') return;
+      heroLastWheelRef.current = performance.now();
+      heroWheelVelocityRef.current = Math.max(
+        -MAX_VELOCITY,
+        Math.min(MAX_VELOCITY, heroWheelVelocityRef.current + e.deltaY * WHEEL_SENSITIVITY)
+      );
+    };
+
+    const tick = (now: number) => {
+      const video = heroVideoRef.current;
+      if (video && isFinite(video.duration) && video.duration > 0) {
+        const dt = Math.min(0.05, (now - (heroLastFrameRef.current || now)) / 1000);
+        heroLastFrameRef.current = now;
+
+        const idle = now - heroLastWheelRef.current > IDLE_MS;
+        const damping = idle ? 12 : 2;
+        heroWheelVelocityRef.current *= Math.exp(-damping * dt);
+        if (Math.abs(heroWheelVelocityRef.current) < 0.005) heroWheelVelocityRef.current = 0;
+
+        if (heroWheelVelocityRef.current !== 0) {
+          const duration = video.duration;
+          let t = video.currentTime + heroWheelVelocityRef.current * dt;
+          if (t >= duration) t -= duration;
+          else if (t < 0) t += duration;
+          if (t >= duration) t = duration - 0.001;
+          if (t < 0) t = 0;
+          video.currentTime = t;
+        }
+      } else {
+        heroLastFrameRef.current = now;
+      }
+      heroRafRef.current = requestAnimationFrame(tick);
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: true });
+    heroRafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      if (heroRafRef.current !== null) cancelAnimationFrame(heroRafRef.current);
+    };
   }, []);
   
   // Smart header state to hide/show on scroll
@@ -248,11 +304,10 @@ export default function Home() {
             className="absolute inset-0 h-full w-full object-cover opacity-[0.65] md:opacity-[0.85]"
           />
           <video
+            ref={heroVideoRef}
             src="/background.mp4"
             poster="/frames/frame_000.jpg"
-            autoPlay
             muted
-            loop
             playsInline
             preload="auto"
             aria-hidden="true"
