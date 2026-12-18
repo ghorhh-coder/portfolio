@@ -2,22 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-const TOTAL_FRAMES = 121;
-
 export default function Home() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const imagesRef = useRef<HTMLImageElement[]>([]);
-  const requestRef = useRef<number | null>(null);
-  const targetFrameRef = useRef<number>(0);
-  const currentFrameRef = useRef<number>(0);
-
-  const [loading, setLoading] = useState(true);
-  const [loadProgress, setLoadProgress] = useState(0);
   const [activeProjectModal, setActiveProjectModal] = useState<string | null>(null);
   const [activeOpenSourceTab, setActiveOpenSourceTab] = useState<'coolify' | 'archestra'>('coolify');
   const [activeQLinkTab, setActiveQLinkTab] = useState<'screenshots' | 'terminal'>('screenshots');
   const [activeQLinkImg, setActiveQLinkImg] = useState<number>(0);
   const [lightboxImageIndex, setLightboxImageIndex] = useState<number | null>(null);
+
+  // ── Hero Video State ──
+  const [heroVideoReady, setHeroVideoReady] = useState(false);
 
   // ── PromptOps Video Player State ──
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -230,124 +223,11 @@ export default function Home() {
     }
   };
 
-  // 1. Progressive ultra-fast frame loader with instant unlock & fallback streaming
-  useEffect(() => {
-    let loadedCount = 0;
-    const images: HTMLImageElement[] = new Array(TOTAL_FRAMES);
-    const CRITICAL_MIN_FRAMES = 8; // Unlock preloader almost INSTANTLY (under 250ms)
-
-    const checkProgress = () => {
-      loadedCount++;
-      const progress = Math.min(100, Math.round((loadedCount / TOTAL_FRAMES) * 100));
-      setLoadProgress(progress);
-
-      if (loadedCount >= CRITICAL_MIN_FRAMES || loadedCount === TOTAL_FRAMES) {
-        setLoading(false);
-      }
-    };
-
-    const loadedIndices = new Set<number>();
-
-    const fetchFrame = (i: number) => {
-      if (loadedIndices.has(i)) return;
-      loadedIndices.add(i);
-
-      const img = new Image();
-      const frameNum = String(i).padStart(3, '0');
-      img.src = `/frames/frame_${frameNum}.jpg`;
-      img.onload = () => {
-        images[i] = img;
-        checkProgress();
-      };
-      img.onerror = () => {
-        checkProgress();
-      };
-    };
-
-    // Priority load first 15 key frames for instant startup
-    for (let i = 0; i < 15; i++) {
-      fetchFrame(i);
-    }
-
-    // Stream all remaining frames concurrently in background
-    for (let i = 15; i < TOTAL_FRAMES; i++) {
-      fetchFrame(i);
-    }
-
-    imagesRef.current = images;
-  }, []);
-
-  // Nearest-neighbor frame fallback to guarantee 0 lag and 0 black screen
-  const getBestAvailableImage = (targetIndex: number): HTMLImageElement | null => {
-    const images = imagesRef.current;
-    if (images[targetIndex] && images[targetIndex].complete && images[targetIndex].naturalWidth > 0) {
-      return images[targetIndex];
-    }
-    for (let offset = 1; offset < TOTAL_FRAMES; offset++) {
-      const prev = targetIndex - offset;
-      if (prev >= 0 && images[prev] && images[prev].complete && images[prev].naturalWidth > 0) {
-        return images[prev];
-      }
-      const next = targetIndex + offset;
-      if (next < TOTAL_FRAMES && images[next] && images[next].complete && images[next].naturalWidth > 0) {
-        return images[next];
-      }
-    }
-    return null;
-  };
-
-  // Canvas drawing with automatic responsive viewport scaling (half-screen & full-screen compatible)
-  const drawFrame = (frameIndex: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    const img = getBestAvailableImage(frameIndex);
-
-    if (!ctx || !img) return;
-
-    const width = window.innerWidth || document.documentElement.clientWidth || 1920;
-    const height = window.innerHeight || document.documentElement.clientHeight || 1080;
-
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-
-    ctx.clearRect(0, 0, width, height);
-
-    const imgRatio = img.naturalWidth / img.naturalHeight;
-    const canvasRatio = width / height;
-
-    let dWidth = width;
-    let dHeight = height;
-    let dx = 0;
-    let dy = 0;
-
-    if (canvasRatio > imgRatio) {
-      dHeight = width / imgRatio;
-      dy = (height - dHeight) / 2;
-    } else {
-      dWidth = height * imgRatio;
-      dx = (width - dWidth) / 2;
-    }
-
-    ctx.drawImage(img, dx, dy, dWidth, dHeight);
-  };
-
-  // 2. Track scroll and resize with immediate canvas update
+  // Smart header hide/show on scroll
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      
-      if (docHeight > 0) {
-        const progress = Math.max(0, Math.min(1, currentScrollY / docHeight));
-        targetFrameRef.current = progress * (TOTAL_FRAMES - 1);
-      }
-
-      const lastScrollY = lastScrollYRef.current;
-      const nextShowHeader = currentScrollY <= 80 || currentScrollY < lastScrollY;
+      const nextShowHeader = currentScrollY <= 80 || currentScrollY < lastScrollYRef.current;
 
       if (showHeaderRef.current !== nextShowHeader) {
         showHeaderRef.current = nextShowHeader;
@@ -357,74 +237,40 @@ export default function Home() {
       lastScrollYRef.current = currentScrollY;
     };
 
-    const handleResize = () => {
-      drawFrame(Math.round(currentFrameRef.current));
-    };
-
     window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleResize);
-    
-    handleResize();
     handleScroll();
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);
-
-  // 3. Animation loop (lerp)
-  useEffect(() => {
-    const updateFrame = () => {
-      const target = targetFrameRef.current;
-      const current = currentFrameRef.current;
-      
-      const diff = target - current;
-      if (Math.abs(diff) > 0.02) {
-        currentFrameRef.current = current + diff * 0.18;
-      } else {
-        currentFrameRef.current = target;
-      }
-
-      drawFrame(Math.round(currentFrameRef.current));
-      requestRef.current = requestAnimationFrame(updateFrame);
-    };
-
-    requestRef.current = requestAnimationFrame(updateFrame);
-
-    return () => {
-      if (requestRef.current) {
-        cancelAnimationFrame(requestRef.current);
-      }
     };
   }, []);
 
   return (
     <main className="relative bg-[#030303] text-white overflow-x-hidden selection:bg-red-500 selection:text-white flex flex-col items-center justify-start p-4 md:p-8 gap-8">
-      {/* Preloader overlay */}
-      {loading && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#030303]">
-          <div className="flex flex-col items-center gap-4">
-            <span className="font-sans text-xs tracking-[0.4em] font-semibold text-white/50 uppercase">
-              Loading Experience
-            </span>
-            <div className="w-48 h-[2px] bg-white/10 rounded-full overflow-hidden relative">
-              <div 
-                className="h-full bg-red-500 transition-all duration-300 ease-out"
-                style={{ width: `${loadProgress}%` }}
-              />
-            </div>
-            <span className="font-sans text-[10px] tracking-wider text-red-400 font-bold">
-              {loadProgress}%
-            </span>
-          </div>
-        </div>
-      )}
-
       {/* Screen background viewport */}
       {gateUnlocked && (
         <div className="fixed inset-0 w-full h-full z-0 overflow-hidden bg-black pointer-events-none">
-          <canvas ref={canvasRef} className="w-full h-full block object-cover opacity-65 md:opacity-85" />
+          <img
+            src="/frames/frame_000.jpg"
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="absolute inset-0 h-full w-full object-cover opacity-[0.65] md:opacity-[0.85]"
+          />
+          <video
+            src="/background.mp4"
+            poster="/frames/frame_000.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            onCanPlayThrough={() => setHeroVideoReady(true)}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ease-out ${
+              heroVideoReady ? 'opacity-[0.65] md:opacity-[0.85]' : 'opacity-0'
+            }`}
+          />
           
           {/* Subtle cinematic gradient vignette */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#030303]/30 via-transparent to-[#030303]/60 pointer-events-none" />
@@ -432,7 +278,7 @@ export default function Home() {
       )}
  
       {/* Smart Header fixed at top of viewport (With responsive margins & frosted glass) */}
-      {!loading && gateUnlocked && (
+      {gateUnlocked && (
         <header 
           className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-in-out backdrop-blur-xl bg-black/60 border-b border-white/[0.08] ${
             showHeader ? 'translate-y-0 opacity-100' : '-translate-y-24 opacity-0 pointer-events-none'
@@ -444,7 +290,7 @@ export default function Home() {
               href="#" 
               className="font-display text-[14px] sm:text-[16px] md:text-[17px] font-extrabold tracking-[0.24em] text-white hover:text-red-500 transition-colors duration-300 select-none shrink-0"
             >
-              VIBE<span className="text-red-500">CODER</span>
+              GHOR <span className="text-red-500">KAMAN</span>
             </a>
    
             {/* Navigation Links - Responsively scaled */}
@@ -492,7 +338,7 @@ export default function Home() {
       )}
 
       {/* Content overlays (Scrollable Layout Flow) */}
-      {!loading && gateUnlocked && (
+      {gateUnlocked && (
          <div className="relative z-10 w-full flex flex-col items-center gap-6 sm:gap-8">
           
           {/* Section 1: Hero Section with Safe Clearance */}
@@ -812,7 +658,7 @@ export default function Home() {
       )}
 
       {/* Section 2: Selected Work (Featured Projects Card Panel) - Pushed down comfortably */}
-      {!loading && gateUnlocked && (
+      {gateUnlocked && (
         <section id="work" className="relative z-10 w-full max-w-[1440px] rounded-xl sm:rounded-2xl crystal-glass p-5 sm:p-10 lg:p-12 relative overflow-hidden select-none mt-12 sm:mt-16 md:mt-20 lg:mt-24">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 mb-20">
             <div className="flex flex-col gap-4">
@@ -921,7 +767,7 @@ export default function Home() {
       )}
  
       {/* Section 3: Metrics / Highlights Section */}
-      {!loading && gateUnlocked && (
+      {gateUnlocked && (
         <section className="relative z-10 w-full max-w-[1440px] rounded-xl sm:rounded-2xl crystal-glass p-5 sm:p-10 lg:p-12 select-none">
           <div className="max-w-[1440px] mx-auto">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 md:gap-8">
@@ -956,7 +802,7 @@ export default function Home() {
       )}
  
       {/* Section: B2B Contractor Experience & Track Record */}
-      {!loading && gateUnlocked && (
+      {gateUnlocked && (
         <section id="experience" className="relative z-10 w-full max-w-[1440px] rounded-xl sm:rounded-2xl crystal-glass p-5 sm:p-10 lg:p-12 select-none flex flex-col gap-10 sm:gap-14 overflow-hidden">
           
           {/* Ambient Glow Effects */}
@@ -1233,7 +1079,7 @@ export default function Home() {
       )}
 
       {/* Section 4: Contact Form / Footer Panel */}
-      {!loading && gateUnlocked && (
+      {gateUnlocked && (
         <section id="contact" className="relative z-10 w-full max-w-[1440px] rounded-xl sm:rounded-2xl crystal-glass p-5 sm:p-10 lg:p-12 flex flex-col items-center justify-center text-center">
           <div className="w-full max-w-3xl p-6 sm:p-10 lg:p-12 rounded-xl sm:rounded-2xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.04] hover:border-red-500/20 backdrop-blur-xl flex flex-col items-center gap-8 shadow-[0_15px_50px_rgba(0,0,0,0.4)] transition-all duration-500">
             <span className="text-[11px] font-semibold tracking-[0.25em] text-red-400 uppercase">Start a Project</span>
@@ -1262,7 +1108,7 @@ export default function Home() {
           </div>
 
           <footer className="mt-20 text-zinc-500 text-[10px] tracking-[0.3em] uppercase">
-            &copy; {new Date().getFullYear()} VibeCoder. All rights reserved.
+            &copy; {new Date().getFullYear()} Ghor Kaman. All rights reserved.
           </footer>
         </section>
       )}
@@ -2328,7 +2174,7 @@ export default function Home() {
           </>
         );
       })()}
-      {!loading && !gateUnlocked && (
+      {!gateUnlocked && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-[#030303] select-none">
           {/* Ambient decorative grid behind modal */}
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:14px_24px] pointer-events-none opacity-40 animate-fadeIn" />

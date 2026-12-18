@@ -42,3 +42,4 @@ next-env.d.ts
 
 # large media assets (>100MB)
 public/*.mp4
+!public/background.mp4

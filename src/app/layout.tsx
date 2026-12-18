@@ -15,8 +15,8 @@ const displayFont = Sora({
 });
 
 export const metadata: Metadata = {
-  title: "Vibe Coder | AI Product Engineer",
-  description: "AI Product Engineer & Full-Stack Vibe Coder - Building the future with AI-powered development",
+  title: "Ghor Kaman | Full-Stack & AI Product Engineer",
+  description: "Ghor Kaman — Full-Stack & AI Product Engineer building intelligent software, design systems, and resilient web applications.",
 };
 
 export default function RootLayout({
