@@ -12,8 +12,10 @@ export default function Home() {
   // ── Hero Video State ──
   const [heroVideoReady, setHeroVideoReady] = useState(false);
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
-  const heroWheelVelocityRef = useRef(0);
-  const heroLastWheelRef = useRef(0);
+  const heroTargetTimeRef = useRef(0);
+  const heroAppliedTimeRef = useRef(0);
+  const heroSecondsPerPxRef = useRef(0);
+  const heroScrubInitRef = useRef(false);
   const heroLastFrameRef = useRef(0);
   const heroRafRef = useRef<number | null>(null);
 
@@ -46,42 +48,46 @@ export default function Home() {
     return () => clearInterval(interval);
   }, []);
 
-  // Wheel-driven hero video scrub: wheel delta scrubs background.mp4 so the red cube rotates,
-  // page scroll stays normal, and motion damps to a stop ~200ms after input ends.
+  // Wheel-driven hero video scrub: wheel delta smoothly scrubs background.mp4 so the red cube
+  // rotates live with scroll, page scroll stays normal, and motion settles shortly after input ends.
   useEffect(() => {
-    const WHEEL_SENSITIVITY = 0.03;
-    const MAX_VELOCITY = 10;
-    const IDLE_MS = 200;
+    const FULL_ROTATION_WHEEL_DELTA = 1800; // px of wheel delta = one full video loop (360deg cube)
+    const APPROACH_RATE = 14; // exponential smoothing time constant
 
     const handleWheel = (e: WheelEvent) => {
       if (document.body.style.overflow === 'hidden') return;
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      heroLastWheelRef.current = performance.now();
-      heroWheelVelocityRef.current = Math.max(
-        -MAX_VELOCITY,
-        Math.min(MAX_VELOCITY, heroWheelVelocityRef.current + delta * WHEEL_SENSITIVITY)
-      );
+      const secondsPerPx = heroSecondsPerPxRef.current || 0.004;
+      heroTargetTimeRef.current += delta * secondsPerPx;
     };
 
     const tick = (now: number) => {
       const video = heroVideoRef.current;
       if (video && isFinite(video.duration) && video.duration > 0) {
+        const duration = video.duration;
+        heroSecondsPerPxRef.current = duration / FULL_ROTATION_WHEEL_DELTA;
+
+        if (!heroScrubInitRef.current) {
+          heroAppliedTimeRef.current = video.currentTime;
+          heroTargetTimeRef.current = video.currentTime;
+          heroScrubInitRef.current = true;
+        }
+
         const dt = Math.min(0.05, (now - (heroLastFrameRef.current || now)) / 1000);
         heroLastFrameRef.current = now;
 
-        const idle = now - heroLastWheelRef.current > IDLE_MS;
-        const damping = idle ? 14 : 0.5;
-        heroWheelVelocityRef.current *= Math.exp(-damping * dt);
-        if (Math.abs(heroWheelVelocityRef.current) < 0.01) heroWheelVelocityRef.current = 0;
+        const k = 1 - Math.exp(-APPROACH_RATE * dt);
+        heroAppliedTimeRef.current += (heroTargetTimeRef.current - heroAppliedTimeRef.current) * k;
 
-        if (heroWheelVelocityRef.current !== 0) {
-          const duration = video.duration;
-          let t = video.currentTime + heroWheelVelocityRef.current * dt;
-          if (t >= duration) t -= duration;
-          else if (t < 0) t += duration;
-          if (t >= duration) t = duration - 0.001;
-          if (t < 0) t = 0;
-          video.currentTime = t;
+        const turns = Math.floor(heroAppliedTimeRef.current / duration);
+        if (turns !== 0) {
+          heroAppliedTimeRef.current -= turns * duration;
+          heroTargetTimeRef.current -= turns * duration;
+        }
+
+        const wrapped = ((heroAppliedTimeRef.current % duration) + duration) % duration;
+        if (Math.abs(video.currentTime - wrapped) > 0.0015) {
+          video.currentTime = wrapped;
         }
       } else {
         heroLastFrameRef.current = now;
