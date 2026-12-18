@@ -314,11 +314,11 @@ export default function Home() {
                 href="/resume.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.14] hover:border-white/30 backdrop-blur-xl font-bold text-[9.5px] sm:text-[10.5px] tracking-[0.18em] text-white transition-all duration-300 uppercase flex items-center gap-1.5 shrink-0 no-underline shadow-[0_2px_10px_rgba(0,0,0,0.3),inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_4px_15px_rgba(255,255,255,0.1),inset_0_1px_1px_rgba(255,255,255,0.4)] overflow-hidden"
+                className="group relative px-3.5 sm:px-4 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.14] hover:border-white/30 backdrop-blur-xl font-bold text-[9.5px] sm:text-[10.5px] tracking-[0.18em] text-white transition-all duration-300 uppercase flex items-center gap-2 shrink-0 no-underline shadow-[0_2px_10px_rgba(0,0,0,0.3),inset_0_1px_1px_rgba(255,255,255,0.25)] hover:shadow-[0_4px_15px_rgba(255,255,255,0.1),inset_0_1px_1px_rgba(255,255,255,0.4)] overflow-hidden"
               >
                 <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out pointer-events-none" />
                 <span className="relative z-10">RESUME</span>
-                <svg className="relative z-10 w-3 h-3 text-zinc-300 group-hover:text-white transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="relative z-10 w-3.5 h-3.5 text-zinc-300 group-hover:text-white transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                 </svg>
               </a>
