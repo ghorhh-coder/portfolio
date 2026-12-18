@@ -12,16 +12,6 @@ export default function Home() {
   // ── Hero Video State ──
   const [heroVideoReady, setHeroVideoReady] = useState(false);
 
-  // ── PromptOps Video Player State ──
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [videoIsPlaying, setVideoIsPlaying] = useState(false);
-  const [videoProgress, setVideoProgress] = useState(0);
-  const [videoDuration, setVideoDuration] = useState(0);
-  const [videoVolume, setVideoVolume] = useState(1);
-  const [videoMuted, setVideoMuted] = useState(false);
-  const [videoShowControls, setVideoShowControls] = useState(true);
-  const videoControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // Gating system states
   const [gateUnlocked, setGateUnlocked] = useState(true); // default to true to prevent server hydration mismatches
   const [gateStep, setGateStep] = useState(0);
@@ -593,7 +583,7 @@ export default function Home() {
                 },
                 { 
                   title: "AI SaaS", 
-                  desc: "Building intelligent products", 
+                  desc: "PromptOps demo & analytics", 
                   id: "promptops",
                   icon: (
                     <svg className="w-5 h-5 sm:w-6 sm:h-6 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1122,7 +1112,6 @@ export default function Home() {
           desc: string;
           tech: string[];
           highlights: string[];
-          video?: string;
           github?: string;
           liveUrl?: string;
         }> = {
@@ -1138,7 +1127,6 @@ export default function Home() {
               "Design Language: Unified typography, color tokens, and interactive inspection charts into a coherent enterprise design system.",
               "Heuristic Auto-Optimizer: Interactive flow converting unstructured text into structured, hardened system configs with 1-click diff previews."
             ],
-            video: "/PromptOps_Demo_Voiced.mp4",
             github: "https://github.com/system-prompts-and-models-of-ai-tools-main/ai-prompt-analyzer"
           },
           qlink: {
@@ -1452,58 +1440,6 @@ export default function Home() {
                   /* ── PROMPTOPS VIDEO CASE STUDY ── */
                   (() => {
                     const vid = project;
-                    const formatTime = (s: number) => {
-                      const m = Math.floor(s / 60);
-                      const sec = Math.floor(s % 60);
-                      return `${m}:${sec.toString().padStart(2, '0')}`;
-                    };
-                    const handleVideoToggle = () => {
-                      const v = videoRef.current;
-                      if (!v) return;
-                      if (v.paused) { v.play(); setVideoIsPlaying(true); }
-                      else { v.pause(); setVideoIsPlaying(false); }
-                    };
-                    const handleVideoSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-                      const v = videoRef.current;
-                      if (!v) return;
-                      const t = (parseFloat(e.target.value) / 100) * v.duration;
-                      v.currentTime = t;
-                      setVideoProgress(parseFloat(e.target.value));
-                    };
-                    const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-                      const v = videoRef.current;
-                      if (!v) return;
-                      const vol = parseFloat(e.target.value);
-                      v.volume = vol;
-                      setVideoVolume(vol);
-                      setVideoMuted(vol === 0);
-                      v.muted = vol === 0;
-                    };
-                    const handleMuteToggle = () => {
-                      const v = videoRef.current;
-                      if (!v) return;
-                      const next = !v.muted;
-                      v.muted = next;
-                      setVideoMuted(next);
-                    };
-                    const handleSkip = (seconds: number) => {
-                      const v = videoRef.current;
-                      if (!v) return;
-                      v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + seconds));
-                    };
-                    const handleFullscreen = () => {
-                      const v = videoRef.current;
-                      if (!v) return;
-                      if (document.fullscreenElement) { document.exitFullscreen(); }
-                      else { v.requestFullscreen(); }
-                    };
-                    const handleMouseMove = () => {
-                      setVideoShowControls(true);
-                      if (videoControlsTimerRef.current) clearTimeout(videoControlsTimerRef.current);
-                      videoControlsTimerRef.current = setTimeout(() => {
-                        if (videoIsPlaying) setVideoShowControls(false);
-                      }, 2800);
-                    };
                     return (
                       <div className="flex flex-col gap-8 w-full pb-8 sm:pb-12">
                         {/* Header */}
@@ -1525,195 +1461,27 @@ export default function Home() {
                           </p>
                         </div>
 
-                        {/* ── CUSTOM VIDEO PLAYER ── */}
+                        {/* YOUTUBE PRODUCT DEMO */}
                         <div className="flex flex-col gap-3">
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-mono font-bold tracking-[0.2em] text-zinc-500 uppercase flex items-center gap-2">
                               <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                              Live Product Demo — Voiced Walkthrough
+                              Product Demo - YouTube Preview
                             </span>
-                            <span className="text-[10px] font-mono text-zinc-500">
-                              {formatTime(videoProgress * videoDuration / 100)} / {formatTime(videoDuration)}
-                            </span>
+                            <span className="text-[10px] font-mono text-zinc-500">Plays inline</span>
                           </div>
 
-                          {/* Video Container */}
                           <div
-                            className="group relative w-full rounded-2xl overflow-hidden border border-white/10 bg-black shadow-[0_20px_60px_rgba(0,0,0,0.8)] cursor-pointer select-none"
+                            className="relative w-full rounded-2xl overflow-hidden border border-white/10 bg-black shadow-[0_20px_60px_rgba(0,0,0,0.8)]"
                             style={{ aspectRatio: '16/9' }}
-                            onMouseMove={handleMouseMove}
-                            onMouseLeave={() => { if (videoIsPlaying) setVideoShowControls(false); }}
-                            onClick={handleVideoToggle}
                           >
-                            <video
-                              ref={videoRef}
-                              src="/PromptOps_Demo_Voiced.mp4"
-                              className="w-full h-full object-cover"
-                              preload="metadata"
-                              playsInline
-                              onTimeUpdate={(e) => {
-                                const v = e.currentTarget;
-                                if (v.duration) setVideoProgress((v.currentTime / v.duration) * 100);
-                              }}
-                              onLoadedMetadata={(e) => setVideoDuration(e.currentTarget.duration)}
-                              onPlay={() => setVideoIsPlaying(true)}
-                              onPause={() => setVideoIsPlaying(false)}
-                              onEnded={() => { setVideoIsPlaying(false); setVideoProgress(0); }}
+                            <iframe
+                              src="https://www.youtube-nocookie.com/embed/_a_xfGbL6g4?autoplay=0&rel=0&modestbranding=1&playsinline=1"
+                              title="PromptOps Platform Demo"
+                              className="absolute inset-0 h-full w-full"
+                              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                              allowFullScreen
                             />
-
-                            {/* Big Play Overlay (shows when paused) */}
-                            {!videoIsPlaying && (
-                              <div className="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px] transition-all duration-300">
-                                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-red-600/90 border-2 border-red-400/40 flex items-center justify-center shadow-[0_0_40px_rgba(239,68,68,0.5)] hover:scale-110 transition-transform duration-200">
-                                  <svg className="w-8 h-8 sm:w-10 sm:h-10 text-white ml-1" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="M8 5v14l11-7z" />
-                                  </svg>
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Controls Bar */}
-                            <div
-                              className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent px-4 pb-4 pt-10 transition-all duration-300 ${videoShowControls || !videoIsPlaying ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {/* Progress Bar */}
-                              <div className="relative w-full h-1.5 group/progress mb-4 cursor-pointer">
-                                <div className="absolute inset-y-0 left-0 right-0 bg-white/20 rounded-full" />
-                                <div
-                                  className="absolute inset-y-0 left-0 bg-red-500 rounded-full transition-all duration-100"
-                                  style={{ width: `${videoProgress}%` }}
-                                />
-                                <input
-                                  type="range"
-                                  min="0"
-                                  max="100"
-                                  step="0.1"
-                                  value={videoProgress}
-                                  onChange={handleVideoSeek}
-                                  className="absolute inset-0 w-full opacity-0 cursor-pointer h-full"
-                                  aria-label="Video progress"
-                                />
-                                {/* Thumb indicator */}
-                                <div
-                                  className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-white shadow-lg opacity-0 group-hover/progress:opacity-100 transition-opacity duration-200 pointer-events-none"
-                                  style={{ left: `calc(${videoProgress}% - 7px)` }}
-                                />
-                              </div>
-
-                              {/* Controls Row */}
-                              <div className="flex items-center justify-between gap-3">
-                                {/* Left: Play/Pause + Skip + Time */}
-                                <div className="flex items-center gap-3">
-                                  {/* Skip back 10s */}
-                                  <button
-                                    onClick={() => handleSkip(-10)}
-                                    className="text-white/70 hover:text-white transition-colors duration-150 cursor-pointer flex items-center"
-                                    title="Skip back 10s"
-                                    aria-label="Skip back 10 seconds"
-                                  >
-                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
-                                      <text x="8.5" y="15" fontSize="5" fontWeight="bold" fill="white" textAnchor="middle">10</text>
-                                    </svg>
-                                  </button>
-
-                                  {/* Play/Pause */}
-                                  <button
-                                    onClick={handleVideoToggle}
-                                    className="w-9 h-9 rounded-full bg-red-600 hover:bg-red-500 flex items-center justify-center text-white shadow-[0_0_15px_rgba(239,68,68,0.4)] hover:shadow-[0_0_20px_rgba(239,68,68,0.6)] transition-all duration-200 cursor-pointer shrink-0"
-                                    title={videoIsPlaying ? 'Pause' : 'Play'}
-                                    aria-label={videoIsPlaying ? 'Pause video' : 'Play video'}
-                                  >
-                                    {videoIsPlaying ? (
-                                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-                                      </svg>
-                                    ) : (
-                                      <svg className="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M8 5v14l11-7z"/>
-                                      </svg>
-                                    )}
-                                  </button>
-
-                                  {/* Skip forward 10s */}
-                                  <button
-                                    onClick={() => handleSkip(10)}
-                                    className="text-white/70 hover:text-white transition-colors duration-150 cursor-pointer flex items-center"
-                                    title="Skip forward 10s"
-                                    aria-label="Skip forward 10 seconds"
-                                  >
-                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M12 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/>
-                                      <text x="15.5" y="15" fontSize="5" fontWeight="bold" fill="white" textAnchor="middle">10</text>
-                                    </svg>
-                                  </button>
-
-                                  {/* Timestamp */}
-                                  <span className="text-white/60 font-mono text-[11px] hidden sm:block select-none">
-                                    {formatTime(videoProgress * videoDuration / 100)} / {formatTime(videoDuration)}
-                                  </span>
-                                </div>
-
-                                {/* Right: Volume + Fullscreen */}
-                                <div className="flex items-center gap-3">
-                                  {/* Mute Toggle */}
-                                  <button
-                                    onClick={handleMuteToggle}
-                                    className="text-white/70 hover:text-white transition-colors duration-150 cursor-pointer"
-                                    title={videoMuted ? 'Unmute' : 'Mute'}
-                                    aria-label={videoMuted ? 'Unmute video' : 'Mute video'}
-                                  >
-                                    {videoMuted || videoVolume === 0 ? (
-                                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
-                                      </svg>
-                                    ) : videoVolume < 0.5 ? (
-                                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/>
-                                      </svg>
-                                    ) : (
-                                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-                                      </svg>
-                                    )}
-                                  </button>
-
-                                  {/* Volume Slider */}
-                                  <div className="hidden sm:flex items-center w-20 relative group/vol">
-                                    <div className="absolute inset-y-0 left-0 right-0 flex items-center">
-                                      <div className="w-full h-1 bg-white/20 rounded-full" />
-                                      <div
-                                        className="absolute h-1 bg-red-500 rounded-full pointer-events-none"
-                                        style={{ width: `${videoMuted ? 0 : videoVolume * 100}%` }}
-                                      />
-                                    </div>
-                                    <input
-                                      type="range"
-                                      min="0"
-                                      max="1"
-                                      step="0.02"
-                                      value={videoMuted ? 0 : videoVolume}
-                                      onChange={handleVolumeChange}
-                                      className="w-full opacity-0 h-4 cursor-pointer relative z-10"
-                                      aria-label="Volume"
-                                    />
-                                  </div>
-
-                                  {/* Fullscreen */}
-                                  <button
-                                    onClick={handleFullscreen}
-                                    className="text-white/70 hover:text-white transition-colors duration-150 cursor-pointer"
-                                    title="Toggle Fullscreen"
-                                    aria-label="Toggle fullscreen"
-                                  >
-                                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                      <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>
-                                    </svg>
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
                           </div>
                         </div>
 
