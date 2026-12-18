@@ -49,16 +49,17 @@ export default function Home() {
   // Wheel-driven hero video scrub: wheel delta scrubs background.mp4 so the red cube rotates,
   // page scroll stays normal, and motion damps to a stop ~200ms after input ends.
   useEffect(() => {
-    const WHEEL_SENSITIVITY = 0.0035;
-    const MAX_VELOCITY = 3;
+    const WHEEL_SENSITIVITY = 0.03;
+    const MAX_VELOCITY = 10;
     const IDLE_MS = 200;
 
     const handleWheel = (e: WheelEvent) => {
       if (document.body.style.overflow === 'hidden') return;
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       heroLastWheelRef.current = performance.now();
       heroWheelVelocityRef.current = Math.max(
         -MAX_VELOCITY,
-        Math.min(MAX_VELOCITY, heroWheelVelocityRef.current + e.deltaY * WHEEL_SENSITIVITY)
+        Math.min(MAX_VELOCITY, heroWheelVelocityRef.current + delta * WHEEL_SENSITIVITY)
       );
     };
 
@@ -69,9 +70,9 @@ export default function Home() {
         heroLastFrameRef.current = now;
 
         const idle = now - heroLastWheelRef.current > IDLE_MS;
-        const damping = idle ? 12 : 2;
+        const damping = idle ? 14 : 0.5;
         heroWheelVelocityRef.current *= Math.exp(-damping * dt);
-        if (Math.abs(heroWheelVelocityRef.current) < 0.005) heroWheelVelocityRef.current = 0;
+        if (Math.abs(heroWheelVelocityRef.current) < 0.01) heroWheelVelocityRef.current = 0;
 
         if (heroWheelVelocityRef.current !== 0) {
           const duration = video.duration;
