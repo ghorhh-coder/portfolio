@@ -43,3 +43,7 @@ next-env.d.ts
 # large media assets (>100MB)
 public/*.mp4
 !public/background.mp4
+
+# local scratch files
+/about2.txt
+/data1
