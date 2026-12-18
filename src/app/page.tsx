@@ -12,10 +12,9 @@ export default function Home() {
   // ── Hero Video State ──
   const [heroVideoReady, setHeroVideoReady] = useState(false);
   const heroVideoRef = useRef<HTMLVideoElement | null>(null);
-  const heroTargetTimeRef = useRef(0);
-  const heroAppliedTimeRef = useRef(0);
-  const heroSecondsPerPxRef = useRef(0);
-  const heroScrubInitRef = useRef(false);
+  const heroRateRef = useRef(0);
+  const heroRateTargetRef = useRef(0);
+  const heroLastWheelRef = useRef(0);
   const heroLastFrameRef = useRef(0);
   const heroRafRef = useRef<number | null>(null);
 
@@ -48,46 +47,51 @@ export default function Home() {
     return () => clearInterval(interval);
   }, []);
 
-  // Wheel-driven hero video scrub: wheel delta smoothly scrubs background.mp4 so the red cube
-  // rotates live with scroll, page scroll stays normal, and motion settles shortly after input ends.
+  // Wheel-driven hero video: wheel delta drives background.mp4 playbackRate so the red cube
+  // rotates live with scroll (forward/back), page scroll stays normal, and it settles ~200ms after input ends.
   useEffect(() => {
-    const FULL_ROTATION_WHEEL_DELTA = 1800; // px of wheel delta = one full video loop (360deg cube)
-    const APPROACH_RATE = 14; // exponential smoothing time constant
+    const RATE_GAIN = 0.02;
+    const MAX_RATE = 4;
+    const IDLE_MS = 200;
 
     const handleWheel = (e: WheelEvent) => {
       if (document.body.style.overflow === 'hidden') return;
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      const secondsPerPx = heroSecondsPerPxRef.current || 0.004;
-      heroTargetTimeRef.current += delta * secondsPerPx;
+      heroLastWheelRef.current = performance.now();
+      heroRateTargetRef.current = Math.max(
+        -MAX_RATE,
+        Math.min(MAX_RATE, heroRateTargetRef.current + delta * RATE_GAIN)
+      );
     };
 
     const tick = (now: number) => {
       const video = heroVideoRef.current;
-      if (video && isFinite(video.duration) && video.duration > 0) {
-        const duration = video.duration;
-        heroSecondsPerPxRef.current = duration / FULL_ROTATION_WHEEL_DELTA;
-
-        if (!heroScrubInitRef.current) {
-          heroAppliedTimeRef.current = video.currentTime;
-          heroTargetTimeRef.current = video.currentTime;
-          heroScrubInitRef.current = true;
-        }
-
+      if (video) {
         const dt = Math.min(0.05, (now - (heroLastFrameRef.current || now)) / 1000);
         heroLastFrameRef.current = now;
 
-        const k = 1 - Math.exp(-APPROACH_RATE * dt);
-        heroAppliedTimeRef.current += (heroTargetTimeRef.current - heroAppliedTimeRef.current) * k;
+        const idle = now - heroLastWheelRef.current > IDLE_MS;
+        const targetDamping = idle ? 10 : 1.2;
+        heroRateTargetRef.current *= Math.exp(-targetDamping * dt);
+        if (Math.abs(heroRateTargetRef.current) < 0.01) heroRateTargetRef.current = 0;
 
-        const turns = Math.floor(heroAppliedTimeRef.current / duration);
-        if (turns !== 0) {
-          heroAppliedTimeRef.current -= turns * duration;
-          heroTargetTimeRef.current -= turns * duration;
+        const rateK = 1 - Math.exp(-10 * dt);
+        heroRateRef.current += (heroRateTargetRef.current - heroRateRef.current) * rateK;
+        if (Math.abs(heroRateRef.current) < 0.005) heroRateRef.current = 0;
+
+        const rate = Math.max(-MAX_RATE, Math.min(MAX_RATE, heroRateRef.current));
+        try {
+          video.playbackRate = rate;
+        } catch {
+          // ignore playbackRate assignment issues
         }
 
-        const wrapped = ((heroAppliedTimeRef.current % duration) + duration) % duration;
-        if (Math.abs(video.currentTime - wrapped) > 0.0015) {
-          video.currentTime = wrapped;
+        if (Math.abs(rate) > 0.03) {
+          if (video.paused) {
+            video.play().catch(() => {});
+          }
+        } else if (idle && !video.paused) {
+          video.pause();
         }
       } else {
         heroLastFrameRef.current = now;
@@ -315,6 +319,7 @@ export default function Home() {
             src="/background.mp4"
             poster="/frames/frame_000.jpg"
             muted
+            loop
             playsInline
             preload="auto"
             aria-hidden="true"
